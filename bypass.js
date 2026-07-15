@@ -353,7 +353,7 @@ Java.perform(function() {
 /* 
    Android SSL Re-pinning frida script v0.2 030417-pier 
 
-   $ adb push burpca-cert-der.crt /data/local/tmp/cert-der.crt
+   $ adb push burpca-burp.crt /data/local/tmp/burp.crt
    $ frida -U -f it.app.mobile -l frida-android-repinning.js --no-pause
 
    https://techblog.mediaservice.net/2017/07/universal-android-ssl-pinning-bypass-with-frida/
@@ -379,7 +379,7 @@ setTimeout(function() {
         var cf = CertificateFactory.getInstance("X.509");
 
         try {
-            var fileInputStream = FileInputStream.$new("/data/local/tmp/cert-der.crt");
+            var fileInputStream = FileInputStream.$new("/data/local/tmp/burp.crt");
         } catch (err) {
             console.log("[o] " + err);
         }
@@ -415,3 +415,50 @@ setTimeout(function() {
         }
     });
 }, 0);
+
+
+// you can replace the above timeout with the following code to make it more reliable and avoid race conditions.
+
+
+// Java.perform(function() {
+//     console.log("\n====================================================");
+//     console.log("[*] INITIALIZING NETWORK TRACE LAYER & BYPASS SUITE");
+//     console.log("====================================================\n");
+
+//     // --- 1. BYPASS SYSTEM-LEVEL TRUSTMANAGER RECURSION ---
+//     try {
+//         var TrustManagerImpl = Java.use('com.android.org.conscrypt.TrustManagerImpl');
+//         TrustManagerImpl.checkTrustedRecursive.implementation = function(certs, host, clientAuth, untrustedChain, trustAnchorChain, b) {
+//             console.log("[+] Intercepted checkTrustedRecursive for domain: " + host);
+//             var ArrayList = Java.use("java.util.ArrayList");
+//             return ArrayList.$new(); // Force true evaluation by returning a valid empty structure
+//         };
+//         console.log("[+] Conscrypt TrustManagerImpl Patch Applied.");
+//     } catch (err) {
+//         console.log("[-] Conscrypt TrustManagerImpl missing or un-hookable.");
+//     }
+
+//     // --- 2. BYPASS OPEN-SOURCE OKHTTP3 CERTIFICATE PINNING ---
+//     try {
+//         var CertificatePinner = Java.use('okhttp3.CertificatePinner');
+//         CertificatePinner.check.overload('java.lang.String', 'java.util.List').implementation = function(host, peerCertificates) {
+//             console.log("[+] Neutralized okhttp3.CertificatePinner check for target host: " + host);
+//             return; // Exit out of the validation step cleanly without raising exceptions
+//         };
+//         console.log("[+] OkHttp3 CertificatePinner Patch Applied.");
+//     } catch (err) {
+//         console.log("[-] OkHttp3 target signatures not present in runtime footprint.");
+//     }
+
+//     // --- 3. BYPASS LEGACY X509 EXTENDED TRUST MANAGER CHECKS ---
+//     try {
+//         var X509ExtendedTrustManager = Java.use('javax.net.ssl.X509ExtendedTrustManager');
+//         X509ExtendedTrustManager.checkClientTrusted.overload('[Ljava.security.cert.X509Certificate;', 'java.lang.String', 'java.net.Socket').implementation = function(chain, authType, socket) { return; };
+//         X509ExtendedTrustManager.checkServerTrusted.overload('[Ljava.security.cert.X509Certificate;', 'java.lang.String', 'java.net.Socket').implementation = function(chain, authType, socket) { return; };
+//         X509ExtendedTrustManager.checkClientTrusted.overload('[Ljava.security.cert.X509Certificate;', 'java.lang.String', 'javax.net.ssl.SSLEngine').implementation = function(chain, authType, engine) { return; };
+//         X509ExtendedTrustManager.checkServerTrusted.overload('[Ljava.security.cert.X509Certificate;', 'java.lang.String', 'javax.net.ssl.SSLEngine').implementation = function(chain, authType, engine) { return; };
+//         console.log("[+] Standard javax.net.ssl Extended Trust Overrides Activated.");
+//     } catch (err) {
+//         console.log("[-] Standard core framework Extended Trust targets missing.");
+//     }
+// });

@@ -85,6 +85,17 @@ frida -U -l bypass.js -n com.act.bankapp
 
 ---
 
+## 🔮 Future Updates & Roadmap
+
+The following architectural enhancements and features are scheduled for development:
+
+*   **Native Hooking Integration:** Extension of hooks into the native layer (`libart.so` and `libc.so`) to bypass low-level `open`, `read`, and `stat` checks.
+*   **Dynamic Device Profile Switching:** Implementation of a CLI flag system to dynamically swap between multiple device identity profiles (e.g., Pixel, OnePlus, Xiaomi) beyond the default hardware configuration.
+*   **SafetyNet / Play Integrity Attestation Mocking:** Integration of mock responses for standard hardware attestation checks to improve application stability during deep analysis.
+*   **Automated Script Bundling:** Migration to a Webpack or Rollup compilation pipeline to split the monolithic `bypass.js` file into maintainable, modular sub-components.
+
+---
+
 ## 📝 Compliance & Legal Disclaimer
 
 This framework is built exclusively for authorized software engineering testing, defensive reverse engineering, and formal security audits. Intercepting enterprise banking or commercial applications without explicit, written operational clearance from the data controller is illegal.
