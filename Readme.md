@@ -1,63 +1,90 @@
-# Unified Android Security Bypass Script
+# Unified Android Security Bypass Script (FRIDA)
 
-A comprehensive, all-in-one Frida instrumentation script designed to dynamically bypass Root Detection, Emulator Detection, and USB Debugging protections on Android applications.
-
----
-
-## 📖 What It Does
-
-This script hooks into the core Android runtime environment (`Java.perform`) to intercept and alter system API responses in real-time. Instead of modifying the target app's APK, it fools applications into believing they are running on a pristine, physical device.
-
-* **Hardware & Brand Spoofing:** Overrides `android.os.Build` properties to make your emulator report itself as a real retail **Samsung Galaxy S9 (SM-G960F)**.
-* **USB Debugging Cloaking:** Intercepts system settings queries (`Settings.Secure` and `Settings.Global`). When an app checks if `adb_enabled` or `development_settings_enabled` is active, the script dynamically returns `0` (Disabled). This allows Frida to stay connected while keeping the app happy.
-* **File System Integrity Layer:** Intercepts file lookups (`java.io.File.exists`). If an app looks for root binaries (`su`, `magisk`), emulator drivers (`qemu_pipe`), or instrumentation files (`frida-server`), the script forces a `false` (File Not Found) response.
-* **Carrier & Telephony Simulation:** Spoofs `TelephonyManager` APIs to return mock IMEI values, device IDs, and legitimate cellular network operators so the app believes it has a valid SIM card connection.
-* **Runtime Command Interception:** Intercepts shell execution attempts (`Runtime.exec`) looking for terminal-level checking tools (like `getprop`, `mount`, or `su`) and nullifies them seamlessly.
+An advanced dynamic instrumentation suite designed to intercept and neutralize runtime integrity controls on Android applications. This toolkit dynamically hooks core Java and native system frameworks to defeat Root Detection, Emulator Detection, Anti-Debugging, and Environment Spoofing mechanisms in real-time.
 
 ---
 
-## 🛠 Prerequisites & Installation Manual
+## ⚡ Technical Capabilities
 
-Follow this step-by-step manual to prepare your environment.
+The engine intercepts execution paths across multiple layers of the Android Runtime (ART) environment:
 
-### Step 1: Install the Android Environment
-* **Android Studio:** Download and install the official IDE to set up your Android Virtual Device (AVD).
-  * 🔗 [Download Android Studio](https://developer.android.com/studio)
-
-### Step 2: Root Your Emulator
-* **rootAVD:** Use this tool to easily root your Android Studio Virtual Device with Magisk.
-  * 🔗 [Download rootAVD](https://gitlab.com/newbit/rootAVD)
-
-### Step 3: Install SSL/TLS Certificate Tools
-* **MagiskTrustUserCerts:** Download and flash this Magisk module to automatically move user-installed certificates (like Burp Suite or OWASP ZAP) to the system trust store, allowing you to intercept HTTPS traffic.
-  * 🔗 [Download MagiskTrustUserCerts](https://github.com)
-
-### Step 4: Set Up Frida
-* **Frida Server & Tools:** Install the `frida-tools` CLI on your host PC via Python (`pip install frida-tools`). Then, download the matching `frida-server` binary for your emulator's CPU architecture and run it on your rooted device.
-  * 🔗 [Download Frida Server](https://github.com/frida/frida)
+*   **Runtime Environment Cloaking:** Patches the `android.os.Build` framework at runtime. Dynamically overwrites properties (`BOARD`, `BRAND`, `DEVICE`, `FINGERPRINT`, `HARDWARE`, `MODEL`, `PRODUCT`) to mimic a retail production **Samsung Galaxy S9 (SM-G960F)**.
+*   **Anti-Debugging & ADB Concealment:** Hooks `android.provider.Settings$Secure` and `android.provider.Settings$Global`. When target binaries request status parameters for `adb_enabled` or `development_settings_enabled`, the instrumentation layer overrides the return code to `0` (Disabled), maintaining an active Frida session without triggering debug traps.
+*   **File System Virtualization:** Intercepts path resolution routines inside `java.io.File`. If the application scans the sandbox for known indicators of compromise (`su`, `busybox`, `magisk`, `qemu_pipe`, `frida-server`), the script returns a simulated `false` (File Not Found) response.
+*   **Cellular Framework Simulation:** Hooks `android.telephony.TelephonyManager` to mock hardware-level identities, supplying structured responses for device IDs, randomized valid IMEIs, and simulated production SIM carrier network operators.
+*   **Process Execution Redirection:** Intercepts shell sub-process fork requests inside `java.lang.Runtime.exec` and `java.lang.ProcessBuilder`. Neutralizes command strings attempting low-level inspection routines (such as `getprop`, `mount`, `which su`, or `/system/bin/ps`).
 
 ---
 
-## 🚀 How to Run It
+## 🛠 Prerequisites & Implementation Architecture
 
-1. Connect your emulator or device via ADB and verify the connection:
+Production deployments require a coordinated setup across the host machine and the target virtualized device. Follow this sequence to establish the pipeline.
+
+### Component Dependency Matrix
+
+| Component | Purpose | Resource |
+| :--- | :--- | :--- |
+| **Android Studio AVD** | Virtual Testing Environment | [Developer SDK Tools](https://developer.android.com/studio) |
+| **rootAVD** | Magisk Root Injection for AVD | [rootAVD Source Git](https://gitlab.com/newbit/rootAVD) |
+| **MagiskTrustUserCerts** | System Trust Store Automation | [MagiskTrustUserCerts Git](https://github.com) |
+| **Frida Server** | Target Dynamic Instrumentation Core | [Frida Framework Releases](https://github.com) |
+
+---
+
+## ⚙️ Environment Setup Manual
+
+### 1. Provisioning Target Environment
+1. Deploy an Android Virtual Device (AVD) using an **x86_64 Google APIs** system image. *(Avoid Google Play production builds to preserve adb root privileges).*
+2. Execute the `rootAVD` script against your running emulator path to inject Magisk and establish a rooted runtime context.
+
+### 2. Upgrading the Network Trust Architecture
+1. Install the `MagiskTrustUserCerts` module inside the Magisk manager app.
+2. Push your intercepting proxy CA certificate (e.g., Burp Suite's `cacert.der`) to the device storage via:
    ```bash
-   adb devices
+   adb push cacert.der /sdcard/Download/cacert.crt
    ```
+3. Install the certificate under **Settings ➡️ Security ➡️ Credentials**. The Magisk module automatically shifts it from the User Store to the System Trust Store (`/system/etc/security/cacert/`), bypassing network security config limits.
 
-2. Verify that your `frida-server` is actively running on the device:
+### 3. Deploying Frida Instrumentation Server
+1. Identify your emulator's target architecture:
    ```bash
-   frida-ps -U
+   adb shell getprop ro.product.cpu.abi
    ```
-
-3. Navigate to the folder containing your script (e.g., `bypass.js`) and execute the following command to spawn your target application:
-   ```cmd
-   frida -U -l bypass.js -f <YOUR_TARGET_PACKAGE_NAME>
+2. Download the matching `frida-server` binary release. Push and execute the binary inside the writable `/data/local/tmp` partitioning layer:
+   ```bash
+   adb push frida-server /data/local/tmp/
+   adb shell "chmod 755 /data/local/tmp/frida-server"
+   adb shell "su -c /data/local/tmp/frida-server &"
    ```
-   *(Replace `<YOUR_TARGET_PACKAGE_NAME>` with the actual package ID, such as `com.example.app`).*
 
 ---
 
-## ⚠️ Disclaimer
+## 🚀 Execution & Automation Pipeline
 
-*This script is developed strictly for authorized security research, reverse engineering, and educational analysis purposes. Ensure you have explicit authorization before assessing target production binaries.*
+### 1. Establish Communication Loopback
+Verify host machine parity with the target Frida listener:
+```bash
+frida-ps -U
+```
+
+### 2. Spawn and Inject Runtime Hook
+To trace early boot-up security checks, force a raw process spawning operation followed immediately by runtime script execution:
+```bash
+frida -U -l bypass.js -f <TARGET_APPLICATION_PACKAGE_ID>
+```
+*Example:*
+```bash
+frida -U -l bypass.js -f com.act.bankapp
+```
+
+### 3. Execution Alternative: Warm Process Attaching
+If process spawning errors out due to memory mapping restrictions (`setArgV0`), launch the target application interface manually on the device first, then execute a live attach request against the running process ID:
+```bash
+frida -U -l bypass.js -n com.act.bankapp
+```
+
+---
+
+## 📝 Compliance & Legal Disclaimer
+
+This framework is built exclusively for authorized software engineering testing, defensive reverse engineering, and formal security audits. Intercepting enterprise banking or commercial applications without explicit, written operational clearance from the data controller is illegal.
