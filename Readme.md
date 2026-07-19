@@ -1,4 +1,4 @@
-# Unified Android Security Bypass Script (FRIDA)
+# Unified Android Security Bypass Script (FRIDA) 
 
 An advanced dynamic instrumentation suite designed to intercept and neutralize runtime integrity controls on Android applications. This toolkit dynamically hooks core Java and native system frameworks to defeat Root Detection, Emulator Detection, Anti-Debugging, and Environment Spoofing mechanisms in real-time.
 
